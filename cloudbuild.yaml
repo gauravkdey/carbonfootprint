@@ -1,0 +1,44 @@
+steps:
+  # Build the container image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [
+      'build',
+      '-t',
+      '$_AR_REGION-docker.pkg.dev/$PROJECT_ID/$_AR_REPO/carbonwise:$COMMIT_SHA',
+      '.'
+    ]
+
+  # Push the container image to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [
+      'push',
+      '$_AR_REGION-docker.pkg.dev/$PROJECT_ID/$_AR_REPO/carbonwise:$COMMIT_SHA'
+    ]
+
+  # Deploy container image to Google Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'carbonwise'
+      - '--image'
+      - '$_AR_REGION-docker.pkg.dev/$PROJECT_ID/$_AR_REPO/carbonwise:$COMMIT_SHA'
+      - '--region'
+      - '$_RUN_REGION'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--update-env-vars'
+      - 'NODE_ENV=production'
+      # Bind production database and credentials from Secret Manager
+      - '--set-secrets'
+      - 'DATABASE_URL=DATABASE_URL:latest,NEXTAUTH_SECRET=NEXTAUTH_SECRET:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest'
+
+images:
+  - '$_AR_REGION-docker.pkg.dev/$PROJECT_ID/$_AR_REPO/carbonwise:$COMMIT_SHA'
+
+substitutions:
+  _AR_REGION: us-central1
+  _AR_REPO: carbonwise-repo
+  _RUN_REGION: us-central1

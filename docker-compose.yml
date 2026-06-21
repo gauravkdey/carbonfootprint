@@ -1,0 +1,43 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: carbonwise-db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: carbonwise
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - carbonwise-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: carbonwise-app
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgrespassword@db:5432/carbonwise?schema=public
+      - NEXTAUTH_URL=http://localhost:8080
+      - NEXTAUTH_SECRET=your-nextauth-secret-key-change-in-prod
+      - GEMINI_API_KEY=your-gemini-api-key
+      - NODE_ENV=development
+    depends_on:
+      - db
+    networks:
+      - carbonwise-network
+
+volumes:
+  postgres_data:
+
+networks:
+  carbonwise-network:
+    driver: bridge
